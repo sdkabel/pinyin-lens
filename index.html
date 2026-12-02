@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#111111">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Pinyin Lens">
+<title>Pinyin Lens</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="app.css">
+</head>
+<body class="show-py show-en">
+
+<!-- Camera -->
+<section id="camera" class="screen active">
+  <video id="video" playsinline muted autoplay></video>
+  <div id="camMsg" class="cam-msg hidden"></div>
+  <div id="loadPill" class="pill">Preparing offline reader…</div>
+  <div class="cam-bar">
+    <label class="round-btn" title="Choose photo">
+      <input id="fileInput" type="file" accept="image/*" hidden>
+      <svg viewBox="0 0 24 24"><path d="M4 5h16v14H4z M4 15l5-5 4 4 3-3 4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    </label>
+    <button id="shutter" class="shutter" aria-label="Scan"></button>
+    <button id="torchBtn" class="round-btn hidden" title="Light">
+      <svg viewBox="0 0 24 24"><path d="M9 2h6l-1 7h3l-7 13 1-9H8z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+    </button>
+    <button id="settingsBtn" class="round-btn" title="Settings">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1" stroke="currentColor" stroke-width="1.8"/></svg>
+    </button>
+  </div>
+</section>
+
+<!-- Result -->
+<section id="result" class="screen">
+  <header class="top">
+    <button id="backBtn" class="icon-btn" aria-label="New scan">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+    </button>
+    <div class="toggles">
+      <button id="tPy" class="chip on">Pinyin</button>
+      <button id="tEn" class="chip on">English</button>
+    </div>
+    <div class="seg">
+      <button id="vPhoto" class="on">Photo</button>
+      <button id="vList">List</button>
+    </div>
+  </header>
+  <div id="progress" class="progress"><div></div></div>
+
+  <div id="photoView" class="view active">
+    <div id="stage"><div id="zoom"><canvas id="canvas"></canvas></div></div>
+    <button id="peekBtn" class="peek">Hold for original</button>
+  </div>
+  <div id="listView" class="view">
+    <div id="list"></div>
+  </div>
+  <div id="emptyMsg" class="empty hidden">No Chinese text found. Try moving closer, holding steady, or adding light.</div>
+</section>
+
+<!-- Word sheet -->
+<div id="sheetBack" class="sheet-back hidden"></div>
+<div id="sheet" class="sheet hidden"><div id="sheetBody"></div></div>
+
+<!-- Settings -->
+<div id="settings" class="sheet hidden">
+  <h2>Settings</h2>
+  <div class="set-row">
+    <span>Pinyin style</span>
+    <div class="seg small">
+      <button data-style="words" class="on">gōngbǎo</button>
+      <button data-style="syllables">gōng bǎo</button>
+    </div>
+  </div>
+  <div class="set-row">
+    <span>Offline status</span>
+    <span id="offlineStatus">Checking…</span>
+  </div>
+  <p class="note">Everything runs on your phone. After the one-time download (about 14 MB, do it on Wi-Fi), scanning uses no data at all. Add this page to your Home Screen so the phone keeps the download.</p>
+  <p class="note" style="font-size:12px;color:#777">Text reading: PaddleOCR PP-OCRv6 (Apache 2.0) on ONNX Runtime. Dictionary: CC-CEDICT, CC BY-SA 4.0, mdbg.net. Pinyin: pinyin-pro (MIT).</p>
+  <button id="closeSettings" class="wide-btn">Done</button>
+</div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
