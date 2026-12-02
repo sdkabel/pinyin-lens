@@ -1,3 +1,5 @@
+import { DISHES } from './dishes.js';
+
 // Short, menu-friendly English for common food / sign words.
 // These override the general dictionary's longer definitions.
 export const MENU_TERMS = {
@@ -72,6 +74,9 @@ export const MENU_TERMS = {
   '小馆': 'small restaurant', '馆': 'restaurant / hall', '川味': 'Sichuan-style', '川菜': 'Sichuan cuisine', '湘菜': 'Hunan cuisine',
   '粤菜': 'Cantonese cuisine', '餐厅': 'restaurant', '饭店': 'restaurant / hotel', '酒楼': 'restaurant', '面馆': 'noodle shop',
   '茶馆': 'teahouse', '食堂': 'canteen', '早餐': 'breakfast', '午餐': 'lunch', '晚餐': 'dinner', '夜宵': 'late-night snacks',
+  '丝': 'shreds', '片': 'slices', '丁': 'diced', '鸡块': 'chicken pieces', '鸡丝': 'shredded chicken', '牛肉丝': 'shredded beef', '肉末': 'minced pork', '肉丸': 'meatballs',
+  '今日特价': "today's special", '顾客须知': 'notice to customers', '须知': 'notice', '特价': 'special price', '今日推荐': "today's recommendation", '店长推荐': "manager's pick", '人气': 'popular',
+  '必点': 'must-order', '热销': 'best seller', '售罄': 'sold out', '已售完': 'sold out', '限量': 'limited', '加饭': 'extra rice', '加面': 'extra noodles',
   // signs
   '入口': 'entrance', '出口': 'exit', '洗手间': 'restroom', '卫生间': 'restroom', '厕所': 'toilet', '男': 'men', '女': 'women',
   '推': 'push', '拉': 'pull', '禁止': 'prohibited', '请勿': 'please do not', '吸烟': 'smoking', '禁止吸烟': 'no smoking',
@@ -79,3 +84,4 @@ export const MENU_TERMS = {
   '地铁': 'subway', '地铁站': 'subway station', '站': 'station', '公交': 'bus', '售票处': 'ticket office', '电梯': 'elevator',
   '楼梯': 'stairs', '停车场': 'parking lot', '酒店': 'hotel', '医院': 'hospital', '药店': 'pharmacy', '超市': 'supermarket',
 };
+Object.assign(MENU_TERMS, DISHES);

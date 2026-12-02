@@ -53,6 +53,7 @@ svg { width: 24px; height: 24px; display: block; }
 .entry .r1 { display: flex; gap: 12px; align-items: baseline; }
 .entry .py { font-size: 21px; font-weight: 600; color: #fff; flex: 1; }
 .entry .en { font-size: 16px; color: #f5c518; margin-top: 2px; }
+.entry .wait { color: #777; font-style: italic; }
 .entry .zh { font-size: 14px; color: #888; margin-top: 3px; }
 .entry .price { font-size: 18px; font-weight: 600; color: #8fd18f; white-space: nowrap; }
 .entry.heading { background: #1a1a1a; }
@@ -60,7 +61,8 @@ svg { width: 24px; height: 24px; display: block; }
 .entry.heading .en { font-size: 14px; }
 body:not(.show-py) .entry .py { display: none; }
 body:not(.show-en) .entry .en { display: none; }
-body:not(.show-py):not(.show-en) .entry .zh { font-size: 20px; color: #eee; }
+body:not(.show-py):not(.show-en) .entry .wait { color: #777; font-style: italic; }
+.entry .zh { font-size: 20px; color: #eee; }
 .empty { position: absolute; left: 24px; right: 24px; top: 40%; text-align: center; color: #bbb; }
 
 /* sheets */

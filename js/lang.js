@@ -127,7 +127,37 @@ export class Lang {
       }
     });
     const price = PRICE_RE.test(text.replace(/\s/g, '')) ? text.replace(/\s/g, '') : null;
-    return { text, words, price };
+    return { text, words, price, local: price ? null : this.#localEnglish(text, words) };
+  }
+
+  // English that can be trusted without the translation model: known dish
+  // names, short lines built entirely from menu words, single dictionary words.
+  // Returns null when the line should go to the sentence translator.
+  #localEnglish(text, words) {
+    const simpAll = words.map((w) => w.simp).join('').replace(/\s+/g, '');
+    if (MENU_TERMS[simpAll]) return MENU_TERMS[simpAll];
+    const cjk = words.filter((w) => w.cjk);
+    const nCjk = cjk.reduce((n, w) => n + w.text.length, 0);
+    if (!nCjk) return null;
+    if (/[，。！？；：、,!?;:]/.test(text)) return null;
+    const other = words.filter((w) => !w.cjk).map((w) => w.simp.trim()).filter(Boolean);
+    if (other.some((t) => !/^[\w\-+.()/¥$%#&]+$/.test(t))) return null;
+    const covered = cjk.filter((w) => MENU_TERMS[w.simp]).reduce((n, w) => n + w.text.length, 0);
+    // Short menu-like lines: compose from menu words (dictionary for the rest).
+    const okRest = cjk.every((w) => MENU_TERMS[w.simp] || (w.text.length >= 2 && w.gloss.length <= 24 && this.dict.has(w.text)));
+    if ((nCjk <= 8 && covered === nCjk) || (nCjk <= 6 && covered * 2 >= nCjk && cjk.length > 1 && okRest)) {
+      const out = [];
+      for (const w of words) {
+        const g = w.cjk ? MENU_TERMS[w.simp] || w.gloss : w.simp.trim();
+        if (g && out[out.length - 1] !== g) out.push(g);
+      }
+      return out.join(' ');
+    }
+    if (cjk.length === 1 && nCjk >= 2 && !other.length) {
+      const es = this.dict.get(cjk[0].text);
+      if (es) return cjk[0].gloss;
+    }
+    return null;
   }
 
   #gloss(tok, simp, pyNum) {

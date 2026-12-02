@@ -1,4 +1,4 @@
-import { buildEntries } from './js/layout.js';
+import { buildEntries, buildBlocks } from './js/layout.js';
 import { formatPinyin, formatEnglish } from './js/lang.js';
 
 const $ = (id) => document.getElementById(id);
@@ -14,7 +14,11 @@ const S = {
   view: 'photo',
   photo: null, // canvas holding the captured image
   lines: [],
+  blocks: [],
   entries: [],
+  mtReady: false,
+  mtFailed: false,
+  mtProgress: 0,
   scanId: 0,
   ready: false,
 };
@@ -30,13 +34,10 @@ function startWorker() {
 function onWorkerMessage(ev) {
   const m = ev.data;
   if (m.type === 'progress') {
-    $('loadPill').textContent = `Downloading offline reader… ${Math.round(m.p * 100)}%`;
+    $('loadPill').textContent = `Downloading text reader… ${Math.round(m.p * 100)}%`;
   } else if (m.type === 'ready') {
     S.ready = true;
-    const pill = $('loadPill');
-    pill.textContent = 'Ready · works offline';
-    pill.classList.add('ok');
-    setTimeout(() => pill.classList.add('hidden'), 1800);
+    updatePill();
   } else if (m.type === 'scanProgress') {
     if (m.id === S.scanId) setProgress(0.15 + 0.85 * m.f);
   } else if (m.type === 'result') {
@@ -46,6 +47,66 @@ function onWorkerMessage(ev) {
     if (m.id && pending.has(m.id)) { pending.get(m.id).reject(new Error(m.message)); pending.delete(m.id); }
     else { $('loadPill').textContent = 'Download failed – reconnect and reopen'; }
   }
+}
+
+// ---------------- sentence translator ----------------
+let mt = null;
+function startMT() {
+  mt = new Worker('./mt-worker.js');
+  mt.onmessage = (ev) => {
+    const m = ev.data;
+    if (m.type === 'progress') { S.mtProgress = m.p; updatePill(); refreshPending(); }
+    else if (m.type === 'ready') { S.mtReady = true; updatePill(); }
+    else if (m.type === 'done') { console.log('mt done'); }
+    else if (m.type === 'result') {
+      if (m.scanId !== S.scanId) return;
+      for (const it of m.items) {
+        const b = S.blocks[it.key];
+        if (b) { b.mt = cleanMT(b.text, it.en); b.enStr = b.mt; b.enState = 'mt'; }
+      }
+      scheduleRender();
+    } else if (m.type === 'error') {
+      S.mtFailed = true; updatePill();
+      for (const b of S.blocks) if (b.enState === 'pending') { b.enStr = formatEnglish(b.words); b.enState = 'gloss'; }
+      scheduleRender();
+    }
+  };
+  mt.postMessage({ type: 'init' });
+}
+function cleanMT(src, en) {
+  en = (en || '').trim();
+  const words = en.split(/\s+/).length;
+  if (!/[。！？!?.]$/.test(src.trim()) && words <= 8) en = en.replace(/\.$/, '');
+  return en;
+}
+function requestMT() {
+  const items = [];
+  S.blocks.forEach((b, i) => { if (b.enState === 'pending') items.push({ key: i, text: b.text }); });
+  if (!items.length) return;
+  if (S.mtFailed) {
+    for (const b of S.blocks) if (b.enState === 'pending') { b.enStr = formatEnglish(b.words); b.enState = 'gloss'; }
+    return;
+  }
+  mt.postMessage({ type: 'translate', scanId: S.scanId, items });
+}
+function refreshPending() {
+  if (S.blocks.some((b) => b.enState === 'pending')) scheduleRender();
+}
+let renderQueued = false;
+function scheduleRender() {
+  if (renderQueued) return;
+  renderQueued = true;
+  requestAnimationFrame(() => { renderQueued = false; paint(); renderList(); });
+}
+function updatePill() {
+  const pill = $('loadPill');
+  pill.classList.remove('hidden', 'ok');
+  if (!S.ready) return;
+  if (S.mtFailed) { pill.textContent = 'Ready · sentence translator unavailable'; return; }
+  if (!S.mtReady) { pill.textContent = `Ready to scan · translator downloading ${Math.round(S.mtProgress * 100)}%`; return; }
+  pill.textContent = 'Ready · works offline';
+  pill.classList.add('ok');
+  setTimeout(() => pill.classList.add('hidden'), 1800);
 }
 
 function scanImage(imgData) {
@@ -124,7 +185,7 @@ $('fileInput').onchange = async (e) => {
 // ---------------- scan flow ----------------
 async function process(canvas) {
   S.photo = canvas;
-  S.lines = []; S.entries = [];
+  S.lines = []; S.blocks = []; S.entries = [];
   stopCamera();
   show('result');
   $('emptyMsg').classList.add('hidden');
@@ -137,9 +198,11 @@ async function process(canvas) {
     const res = await scanImage(data);
     if (res.id !== S.scanId) return;
     S.lines = res.lines;
-    S.entries = buildEntries(S.lines);
+    S.blocks = buildBlocks(S.lines);
+    S.entries = buildEntries(S.blocks);
     console.log(`scan: ${res.lines.length} lines, ocr ${res.ocrMs} ms, total ${res.ms} ms`);
-    formatAll();
+    formatAll(true);
+    requestMT();
     setProgress(1);
     setTimeout(() => setProgress(0), 300);
     $('emptyMsg').classList.toggle('hidden', S.lines.length > 0);
@@ -152,10 +215,14 @@ async function process(canvas) {
   }
 }
 
-function formatAll() {
-  for (const l of S.lines) {
-    l.pyStr = formatPinyin(l.words, S.style);
-    l.enStr = l.price ? priceText(l.price) : formatEnglish(l.words);
+function formatAll(fresh = false) {
+  for (const b of S.blocks) {
+    b.pyStr = formatPinyin(b.words, S.style);
+    if (!fresh) continue;
+    if (b.price) { b.enStr = priceText(b.price); b.enState = 'local'; }
+    else if (b.local) { b.enStr = b.local; b.enState = 'local'; }
+    else if (!/[\u3400-\u9fff]/.test(b.text)) { b.enStr = b.text; b.enState = 'local'; }
+    else { b.enStr = ''; b.enState = 'pending'; }
   }
 }
 function priceText(p) {
@@ -224,9 +291,9 @@ function paint(original = false, flashId = -1) {
   if (!S.photo) return;
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(S.photo, 0, 0);
-  if (!original && (S.showPy || S.showEn)) for (const l of S.lines) paintLine(l);
-  if (flashId >= 0 && S.lines[flashId]) {
-    const l = S.lines[flashId];
+  if (!original && (S.showPy || S.showEn)) for (const l of S.blocks) paintLine(l);
+  if (flashId >= 0 && S.blocks[flashId]) {
+    const l = S.blocks[flashId];
     ctx.save(); ctx.translate(l.cx, l.cy); ctx.rotate(l.vertical ? 0 : l.angle);
     ctx.strokeStyle = '#f5c518'; ctx.lineWidth = Math.max(4, l.h * 0.08);
     const w = l.vertical ? l.w : l.w, h = l.h;
@@ -257,7 +324,8 @@ function paintLine(l) {
     if (S.showEn && l.enStr) texts.push({ t: l.enStr, rel: S.showPy ? 0.78 : 1, weight: S.showPy ? 400 : 600 });
   }
   if (!texts.length) return;
-  const lineH = l.vertical ? l.w : l.h;          // size of one character
+  const lineH = l.lineH || (l.vertical ? l.w : l.h); // size of one character
+  const multi = l.ids && l.ids.length > 1;
   const labelW = l.vertical ? Math.max(l.h, l.w * 3) : l.w;
   const maxW = labelW * 0.96;
   const bg = rgb(l.bg), fg = rgb(inkFor(l.bg, l.fg));
@@ -281,8 +349,8 @@ function paintLine(l) {
     }
     return { rows, W, H: rows.reduce((s, x) => s + x.size * 1.16, 0) };
   };
-  const roomH = l.vertical ? lineH * 2.4 : lineH * 1.3;
-  let lo = lineH * 0.34, hi = lineH * (texts.length > 1 ? 0.62 : 0.86), best = null;
+  const roomH = l.vertical ? lineH * 2.4 : multi ? l.h * 1.1 : lineH * 1.3;
+  let lo = lineH * 0.34, hi = lineH * (texts.length > 1 ? 0.62 : 0.86) * (multi ? 1.3 : 1), best = null;
   for (let i = 0; i < 7; i++) {
     const mid = (lo + hi) / 2;
     const r = fit(mid);
@@ -290,7 +358,7 @@ function paintLine(l) {
   }
   if (!best) best = fit(lineH * 0.34);
   const bw = Math.max(l.vertical ? 0 : labelW, best.W + lineH * 0.3);
-  const bh = Math.max(l.vertical ? 0 : lineH, best.H + lineH * 0.18);
+  const bh = Math.max(l.vertical ? 0 : multi ? l.h : lineH, best.H + lineH * 0.18);
   softRect(-bw / 2, -bh / 2, bw, bh, bg, lineH);
 
   ctx.fillStyle = fg;
@@ -410,11 +478,11 @@ stage.addEventListener('pointercancel', endPtr);
 function tapAt(sx, sy) {
   const x = (sx - Z.x) / Z.s, y = (sy - Z.y) / Z.s;
   let hit = -1, bestD = Infinity;
-  S.lines.forEach((l, i) => {
+  S.blocks.forEach((l, i) => {
     const c = Math.cos(-l.angle), s = Math.sin(-l.angle);
     const dx = x - l.cx, dy = y - l.cy;
     const u = dx * c - dy * s, v = dx * s + dy * c;
-    const pad = l.h * 0.4;
+    const pad = (l.lineH || l.h) * 0.4;
     if (Math.abs(u) <= l.w / 2 + pad && Math.abs(v) <= l.h / 2 + pad) {
       const d = Math.hypot(u / l.w, v / l.h);
       if (d < bestD) { bestD = d; hit = i; }
@@ -427,11 +495,12 @@ function tapAt(sx, sy) {
 function esc(s) { return s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 function renderList() {
   const html = S.entries.map((e, k) => {
-    const l = S.lines[e.main];
+    const l = S.blocks[e.main];
+    const en = l.enState === 'pending' ? `<span class="wait">${S.mtReady ? 'translating…' : `translator downloading ${Math.round(S.mtProgress * 100)}%…`}</span>` : esc(l.enStr);
     const price = e.price && !e.priceOnly ? `<span class="price">${esc(priceText(e.price))}</span>` : '';
     return `<div class="entry${e.heading ? ' heading' : ''}" data-k="${k}">
       <div class="r1"><span class="py">${esc(l.pyStr)}</span>${price}</div>
-      <div class="en">${esc(l.enStr)}</div>
+      <div class="en">${en}</div>
       <div class="zh">${esc(l.text)}</div></div>`;
   }).join('');
   $('list').innerHTML = html;
@@ -444,14 +513,14 @@ $('list').onclick = (ev) => {
 
 // ---------------- word sheet ----------------
 function openSheet(i) {
-  const l = S.lines[i];
+  const l = S.blocks[i];
   const words = l.words.filter((w) => w.cjk);
   const rows = words.map((w) => `<div class="word"><div class="hz">${esc(w.text)}</div><div>
       <div class="wpy">${esc(formatPinyin([w], S.style))}</div>
       <div class="defs">${esc((w.defs.length ? w.defs.slice(0, 4) : [w.gloss]).join('; '))}</div></div></div>`).join('');
   $('sheetBody').innerHTML = `<div class="src">${esc(l.text)}</div>
     <div class="wpy" style="font-size:22px;font-weight:600;margin-bottom:4px">${esc(l.pyStr)}</div>
-    <p class="full">${esc(l.enStr)}</p>${rows}
+    <p class="full">${esc(l.enStr || '…')}</p>${l.enState === 'mt' ? '<div class="src">Sentence translation · tap words below for meanings</div>' : ''}${rows}
     ${S.view === 'list' ? `<button class="wide-btn" id="showOnPhoto">Show on photo</button>` : ''}`;
   $('sheet').classList.remove('hidden');
   $('sheetBack').classList.remove('hidden');
@@ -483,12 +552,13 @@ for (const b of document.querySelectorAll('[data-style]')) {
   b.onclick = () => {
     S.style = b.dataset.style; store.set('style', S.style);
     for (const x of document.querySelectorAll('[data-style]')) x.classList.toggle('on', x === b);
-    formatAll(); paint(); renderList();
+    formatAll(false); paint(); renderList();
   };
 }
 async function offlineReady() {
   if (!('caches' in window)) return false;
-  const need = ['models/det.onnx', 'models/rec.onnx', 'models/rec_dict.txt', 'data/cedict.tsv', 'vendor/ort-wasm-simd-threaded.wasm', 'index.html'];
+  const need = ['models/det.onnx', 'models/rec.onnx', 'models/rec_dict.txt', 'data/cedict.tsv', 'vendor/ort-wasm-simd-threaded.wasm', 'index.html',
+    'models/mt/model.zhen.bin', 'models/mt/lex.zhen.bin', 'models/mt/vocab.zhen.spm', 'vendor/bergamot-translator.wasm'];
   for (const n of need) if (!(await caches.match(new URL(n, location.href).href, { ignoreSearch: true }))) return false;
   return true;
 }
@@ -507,7 +577,7 @@ async function swReady() {
     ]);
   } catch {}
 }
-swReady().then(startWorker);
+swReady().then(() => { startWorker(); startMT(); });
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 startCamera();
 document.addEventListener('visibilitychange', () => {
