@@ -80,3 +80,31 @@ body:not(.show-py):not(.show-en) .entry .wait { color: #777; font-style: italic;
 .seg.small button { font-size: 13px; }
 .note { color: #aaa; font-size: 14px; }
 .wide-btn { width: 100%; padding: 12px; background: #333; border-radius: 10px; font-weight: 600; margin-top: 6px; }
+
+/* saved scans, phrasebook, show-this card */
+.round-btn.corner { position: absolute; top: calc(env(safe-area-inset-top) + 8px); right: 12px; }
+.sheet.tall { max-height: 86%; }
+.sheet h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: #888; margin: 18px 0 4px; }
+.act-row { display: flex; gap: 8px; margin: 6px 0 8px; }
+.act { flex: 1; padding: 10px; background: #2b2b2b; border-radius: 10px; font-weight: 600; font-size: 15px; }
+.scans { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+.scan { text-align: left; display: flex; flex-direction: column; gap: 3px; }
+.scan img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; background: #222; }
+.scan span { font-size: 13px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.scan small { font-size: 11px; color: #888; }
+.link-btn { color: #888; font-size: 13px; margin-top: 10px; text-decoration: underline; }
+.phrase { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #2a2a2a; cursor: pointer; }
+.phrase > div { flex: 1; }
+.phrase .en { font-weight: 600; }
+.phrase .zh { font-size: 18px; color: #ddd; }
+.phrase .py { font-size: 14px; color: #f5c518; margin-left: 6px; }
+.phrase .say { width: 44px; height: 44px; border-radius: 50%; background: #2b2b2b; font-size: 18px; }
+.card { position: fixed; inset: 0; z-index: 20; background: #fff; color: #111; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 2vh; padding: 6vw; text-align: center; }
+.card-zh { font-weight: 700; line-height: 1.15; word-break: break-all; }
+.card-py { font-size: min(6vw, 4vh); color: #555; }
+.card-en { font-size: min(4.5vw, 3vh); color: #777; }
+.card-say { margin-top: 2vh; padding: 12px 22px; border-radius: 99px; background: #111; color: #fff; font-weight: 600; }
+.card-hint { position: absolute; bottom: calc(env(safe-area-inset-bottom) + 14px); font-size: 13px; color: #aaa; }
+.toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 120px); transform: translateX(-50%); z-index: 30;
+  background: rgba(30,30,30,.95); padding: 8px 16px; border-radius: 99px; font-size: 14px; white-space: nowrap; }

@@ -1,5 +1,6 @@
 import { buildEntries, buildBlocks } from './js/layout.js';
 import { formatPinyin, formatEnglish } from './js/lang.js';
+import { PHRASES } from './js/phrases.js';
 
 const $ = (id) => document.getElementById(id);
 const store = {
@@ -183,7 +184,9 @@ $('fileInput').onchange = async (e) => {
 };
 
 // ---------------- scan flow ----------------
-async function process(canvas) {
+let restoring = false;
+async function process(canvas, saved = null) {
+  restoring = !!saved;
   S.photo = canvas;
   S.lines = []; S.blocks = []; S.entries = [];
   stopCamera();
@@ -195,7 +198,7 @@ async function process(canvas) {
   setProgress(0.08);
   const data = canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, canvas.width, canvas.height);
   try {
-    const res = await scanImage(data);
+    const res = saved ? { id: S.scanId, lines: saved, ms: 0, ocrMs: 0 } : await scanImage(data);
     if (res.id !== S.scanId) return;
     S.lines = res.lines;
     S.blocks = buildBlocks(S.lines);
@@ -208,6 +211,7 @@ async function process(canvas) {
     $('emptyMsg').classList.toggle('hidden', S.lines.length > 0);
     paint();
     renderList();
+    if (S.lines.length && !restoring) saveScan(canvas, S.lines);
   } catch (e) {
     setProgress(0);
     $('emptyMsg').textContent = 'Something went wrong: ' + e.message;
@@ -520,10 +524,13 @@ function openSheet(i) {
       <div class="defs">${esc((w.defs.length ? w.defs.slice(0, 4) : [w.gloss]).join('; '))}</div></div></div>`).join('');
   $('sheetBody').innerHTML = `<div class="src">${esc(l.text)}</div>
     <div class="wpy" style="font-size:22px;font-weight:600;margin-bottom:4px">${esc(l.pyStr)}</div>
-    <p class="full">${esc(l.enStr || '…')}</p>${l.enState === 'mt' ? '<div class="src">Sentence translation · tap words below for meanings</div>' : ''}${rows}
+    <p class="full">${esc(l.enStr || '…')}</p>
+    <div class="act-row"><button class="act" id="sayBtn">🔊 Say it</button><button class="act" id="cardBtn">Show this</button></div>${l.enState === 'mt' ? '<div class="src">Sentence translation · tap words below for meanings</div>' : ''}${rows}
     ${S.view === 'list' ? `<button class="wide-btn" id="showOnPhoto">Show on photo</button>` : ''}`;
   $('sheet').classList.remove('hidden');
   $('sheetBack').classList.remove('hidden');
+  $('sayBtn').onclick = () => say(l.text);
+  $('cardBtn').onclick = () => showCard(l.text, l.pyStr, l.enStr);
   const b = $('showOnPhoto');
   if (b) b.onclick = () => { closeSheets(); setView('photo'); flash(i); };
   if (S.view === 'photo') { paint(false, i); }
@@ -534,6 +541,7 @@ function flash(i) {
 }
 function closeSheets() {
   $('sheet').classList.add('hidden');
+  $('book').classList.add('hidden');
   $('settings').classList.add('hidden');
   $('sheetBack').classList.add('hidden');
   if (S.view === 'photo') paint();
@@ -562,6 +570,116 @@ async function offlineReady() {
   for (const n of need) if (!(await caches.match(new URL(n, location.href).href, { ignoreSearch: true }))) return false;
   return true;
 }
+
+// ---------------- speak / show ----------------
+let zhVoice = null;
+function pickVoice() {
+  if (!('speechSynthesis' in window)) return;
+  const vs = speechSynthesis.getVoices();
+  zhVoice = vs.find((v) => /^zh[-_]CN/i.test(v.lang)) || vs.find((v) => /^(zh|cmn)/i.test(v.lang)) || null;
+}
+if ('speechSynthesis' in window) { pickVoice(); speechSynthesis.addEventListener('voiceschanged', pickVoice); }
+function say(text) {
+  if (!('speechSynthesis' in window)) { toast('This phone cannot speak text'); return; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'zh-CN'; u.rate = 0.85;
+  if (zhVoice) u.voice = zhVoice;
+  speechSynthesis.speak(u);
+  if (!zhVoice && speechSynthesis.getVoices().length) toast('No Chinese voice installed; it may sound wrong');
+}
+function showCard(zh, py, en) {
+  $('cardZh').textContent = zh;
+  $('cardPy').textContent = py || '';
+  $('cardEn').textContent = en || '';
+  const n = [...zh].length;
+  $('cardZh').style.fontSize = `min(${n <= 4 ? 30 : n <= 8 ? 18 : n <= 16 ? 11 : 7}vw, ${n <= 4 ? 22 : n <= 8 ? 14 : 9}vh)`;
+  $('card').classList.remove('hidden');
+}
+$('card').onclick = (e) => { if (e.target.id === 'cardSay') say($('cardZh').textContent); else $('card').classList.add('hidden'); };
+let toastT = 0;
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.remove('hidden');
+  clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hidden'), 2600);
+}
+
+// ---------------- saved scans (IndexedDB, last 12) ----------------
+const KEEP = 12;
+let dbP = null;
+function db() {
+  if (!dbP) dbP = new Promise((res, rej) => {
+    const r = indexedDB.open('pinyin-lens', 1);
+    r.onupgradeneeded = () => r.result.createObjectStore('scans', { keyPath: 't' });
+    r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+  });
+  return dbP;
+}
+function tx(mode, fn) {
+  return db().then((d) => new Promise((res, rej) => {
+    const t = d.transaction('scans', mode); const st = t.objectStore('scans');
+    const out = fn(st); t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error);
+  }));
+}
+function jpeg(canvas, side) {
+  const s = Math.min(1, side / Math.max(canvas.width, canvas.height));
+  const c = document.createElement('canvas');
+  c.width = Math.round(canvas.width * s); c.height = Math.round(canvas.height * s);
+  c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height);
+  return new Promise((r) => c.toBlob(r, 'image/jpeg', side > 400 ? 0.85 : 0.7));
+}
+async function saveScan(canvas, lines) {
+  try {
+    // Lines are in the coordinates of the full photo, so keep it at full size.
+    const [img, thumb] = await Promise.all([jpeg(canvas, Math.max(canvas.width, canvas.height)), jpeg(canvas, 240)]);
+    const label = lines.map((l) => l.text).filter((t) => /[㐀-鿿]/.test(t)).slice(0, 2).join(' · ').slice(0, 40);
+    await tx('readwrite', (st) => st.put({ t: Date.now(), img, thumb, lines, label, w: canvas.width, h: canvas.height }));
+    const keys = await tx('readonly', (st) => st.getAllKeys());
+    if (keys.length > KEEP) await tx('readwrite', (st) => { for (const k of keys.slice(0, keys.length - KEEP)) st.delete(k); });
+  } catch (e) { console.warn('save scan failed', e); }
+}
+async function openScan(t) {
+  const rec = await tx('readonly', (st) => st.get(t));
+  if (!rec) return;
+  closeSheets();
+  const bmp = await createImageBitmap(rec.img);
+  const c = document.createElement('canvas');
+  c.width = rec.w; c.height = rec.h;
+  c.getContext('2d', { willReadFrequently: true }).drawImage(bmp, 0, 0, c.width, c.height);
+  bmp.close && bmp.close();
+  S.scanId++;
+  process(c, rec.lines);
+}
+const thumbUrls = [];
+async function renderBook() {
+  let scans = [];
+  try { scans = (await tx('readonly', (st) => st.getAll())) || []; } catch {}
+  scans.reverse();
+  thumbUrls.splice(0).forEach((u) => URL.revokeObjectURL(u));
+  const when = (t) => new Date(t).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const saved = scans.length ? `<div class="scans">${scans.map((r) => {
+    const u = URL.createObjectURL(r.thumb); thumbUrls.push(u);
+    return `<button class="scan" data-t="${r.t}"><img src="${u}" alt=""><span>${esc(r.label || 'Scan')}</span><small>${when(r.t)}</small></button>`;
+  }).join('')}</div><button class="link-btn" id="clearScans">Clear saved scans</button>`
+    : '<p class="note">Your last 12 scans are kept here so you can look again without the camera.</p>';
+  const phr = PHRASES.map((g) => `<h3>${esc(g.group)}</h3>${g.items.map(([zh, py, en], i) =>
+    `<div class="phrase" data-zh="${esc(zh)}" data-py="${esc(py)}" data-en="${esc(en)}"><div><div class="en">${esc(en)}</div>
+      <div class="zh">${esc(zh)} <span class="py">${esc(py)}</span></div></div><button class="say" aria-label="Say it">🔊</button></div>`).join('')}`).join('');
+  $('bookBody').innerHTML = `<h2>Saved scans</h2>${saved}<h2 style="margin-top:20px">Phrases</h2><p class="note">Tap a phrase to show it big. 🔊 says it out loud.</p>${phr}`;
+}
+$('bookBtn').onclick = () => {
+  renderBook();
+  $('book').classList.remove('hidden');
+  $('sheetBack').classList.remove('hidden');
+};
+$('bookBody').onclick = async (e) => {
+  const sc = e.target.closest('.scan');
+  if (sc) { openScan(+sc.dataset.t); return; }
+  if (e.target.id === 'clearScans') { await tx('readwrite', (st) => st.clear()); renderBook(); return; }
+  const ph = e.target.closest('.phrase');
+  if (!ph) return;
+  if (e.target.closest('.say')) say(ph.dataset.zh);
+  else showCard(ph.dataset.zh, ph.dataset.py, ph.dataset.en);
+};
 
 // ---------------- boot ----------------
 // The worker must start after the service worker controls the page,

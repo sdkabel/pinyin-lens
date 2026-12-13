@@ -7,6 +7,9 @@ Point your phone camera at Chinese text (menus, signs) and see the pinyin and En
 - **Toggles**: Pinyin and English switch on and off independently.
 - **Photo view**: pinch to zoom, double-tap to zoom, tap a line for a word-by-word breakdown, hold "Hold for original" to see the real text.
 - **List view**: organized readout, dish + price on one row.
+- **Say it / Show this**: tap a line, then 🔊 to hear it in Mandarin, or "Show this" to fill the screen with big characters for a server or driver.
+- **Saved scans**: the book button (top right of the camera) keeps your last 12 scans, so you can look at a menu again without rescanning.
+- **Phrasebook**: built-in phrases for eating out (not spicy, vegetarian, allergies, the bill) and getting around. Works offline.
 
 ## Setup before a trip
 1. On Wi-Fi, open https://sdkabel.github.io/pinyin-lens/ on your phone.

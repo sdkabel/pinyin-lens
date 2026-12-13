@@ -21,6 +21,9 @@
   <video id="video" playsinline muted autoplay></video>
   <div id="camMsg" class="cam-msg hidden"></div>
   <div id="loadPill" class="pill">Preparing offline reader…</div>
+  <button id="bookBtn" class="round-btn corner" title="Saved scans and phrases" aria-label="Saved scans and phrases">
+    <svg viewBox="0 0 24 24"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z M5 17a3 3 0 0 1 3-3h11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+  </button>
   <div class="cam-bar">
     <label class="round-btn" title="Choose photo">
       <input id="fileInput" type="file" accept="image/*" hidden>
@@ -66,6 +69,19 @@
 <!-- Word sheet -->
 <div id="sheetBack" class="sheet-back hidden"></div>
 <div id="sheet" class="sheet hidden"><div id="sheetBody"></div></div>
+
+<!-- Saved scans + phrasebook -->
+<div id="book" class="sheet tall hidden"><div id="bookBody"></div><button class="wide-btn" onclick="document.getElementById('sheetBack').click()">Done</button></div>
+
+<!-- Big "show this" card -->
+<div id="card" class="card hidden" role="dialog" aria-label="Show this to someone">
+  <div id="cardZh" class="card-zh"></div>
+  <div id="cardPy" class="card-py"></div>
+  <div id="cardEn" class="card-en"></div>
+  <button id="cardSay" class="card-say">🔊 Say it</button>
+  <div class="card-hint">Tap anywhere to close</div>
+</div>
+<div id="toast" class="toast hidden"></div>
 
 <!-- Settings -->
 <div id="settings" class="sheet hidden">

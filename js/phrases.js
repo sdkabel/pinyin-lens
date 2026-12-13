@@ -1,0 +1,36 @@
+// Offline phrasebook for eating out and getting around. Each phrase can be
+// spoken aloud or shown full screen to a server.
+export const PHRASES = [
+  { group: 'At the table', items: [
+    ['不要辣', 'bú yào là', 'Not spicy, please'],
+    ['微辣', 'wēi là', 'Just a little spicy'],
+    ['我吃素', 'wǒ chī sù', 'I am vegetarian'],
+    ['不要肉', 'bú yào ròu', 'No meat, please'],
+    ['我对花生过敏', 'wǒ duì huāshēng guòmǐn', 'I am allergic to peanuts'],
+    ['我对海鲜过敏', 'wǒ duì hǎixiān guòmǐn', 'I am allergic to seafood'],
+    ['不要味精', 'bú yào wèijīng', 'No MSG, please'],
+    ['这个是什么？', 'zhège shì shénme?', 'What is this?'],
+    ['推荐什么菜？', 'tuījiàn shénme cài?', 'What do you recommend?'],
+    ['我要这个', 'wǒ yào zhège', 'I would like this one'],
+    ['请给我菜单', 'qǐng gěi wǒ càidān', 'The menu, please'],
+    ['请给我一杯水', 'qǐng gěi wǒ yì bēi shuǐ', 'A glass of water, please'],
+    ['可以打包吗？', 'kěyǐ dǎbāo ma?', 'Can I take this to go?'],
+    ['买单', 'mǎidān', 'The bill, please'],
+    ['可以刷卡吗？', 'kěyǐ shuākǎ ma?', 'Can I pay by card?'],
+    ['很好吃，谢谢！', 'hěn hǎochī, xièxie!', 'Delicious, thank you!'],
+  ] },
+  { group: 'Getting around', items: [
+    ['洗手间在哪里？', 'xǐshǒujiān zài nǎlǐ?', 'Where is the restroom?'],
+    ['多少钱？', 'duōshao qián?', 'How much is it?'],
+    ['太贵了', 'tài guì le', 'That is too expensive'],
+    ['请带我去这个地址', 'qǐng dài wǒ qù zhège dìzhǐ', 'Please take me to this address'],
+    ['地铁站在哪里？', 'dìtiězhàn zài nǎlǐ?', 'Where is the subway station?'],
+    ['我听不懂', 'wǒ tīng bù dǒng', 'I do not understand'],
+    ['请说慢一点', 'qǐng shuō màn yìdiǎn', 'Please speak more slowly'],
+    ['请写下来', 'qǐng xiě xiàlái', 'Please write it down'],
+    ['你会说英语吗？', 'nǐ huì shuō yīngyǔ ma?', 'Do you speak English?'],
+    ['谢谢', 'xièxie', 'Thank you'],
+    ['对不起', 'duìbuqǐ', 'Sorry / excuse me'],
+    ['救命！', 'jiùmìng!', 'Help!'],
+  ] },
+];

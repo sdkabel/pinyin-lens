@@ -1,9 +1,9 @@
 // Offline cache. Big assets live in their own cache so app updates
 // don't make you re-download the models.
-const SHELL = 'shell-v2';
+const SHELL = 'shell-v3';
 const ASSETS = 'assets-v1';
 const SHELL_FILES = ['./', 'index.html', 'app.css', 'app.js', 'worker.js', 'js/ocr.js', 'js/lang.js', 'js/layout.js',
-  'js/menu-terms.js', 'js/dishes.js', 'mt-worker.js', 'vendor/bergamot-translator.js', 'vendor/pinyin-pro.mjs', 'vendor/ort.wasm.min.mjs', 'vendor/ort-wasm-simd-threaded.mjs',
+  'js/menu-terms.js', 'js/dishes.js', 'js/phrases.js', 'mt-worker.js', 'vendor/bergamot-translator.js', 'vendor/pinyin-pro.mjs', 'vendor/ort.wasm.min.mjs', 'vendor/ort-wasm-simd-threaded.mjs',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
 const BIG = /\/(models\/|data\/|vendor\/[^/]+\.wasm)/;
 
